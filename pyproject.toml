@@ -1,0 +1,17 @@
+[project]
+name = "claude-status"
+version = "0.1.0"
+description = "Show information about your current claude usage"
+readme = {file = "README.org", content-type = "text/org"}
+authors = [
+    { name = "Brett Viren", email = "brett.viren@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+claude-status = "claude_status:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"

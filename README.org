@@ -1,0 +1,18 @@
+#+title: claude-status - see what's up with your claude usage
+
+This produces a block for showing in claude heavily inspired by https://github.com/jarrodwatts/claude-hud but with all the flexible rigmarole replaced by opinionated Python.
+
+You can see the output in the terminal:
+
+#+begin_example
+claude-status --test
+#+end_example
+
+It can be used by adding this block to your =~/.claude/settings.json=
+
+#+begin_src json
+"statusLine": {
+    "type": "command",
+    "command": "claude-status"
+  },
+#+end_src
