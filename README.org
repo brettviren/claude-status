@@ -8,7 +8,8 @@ You can see the output in the terminal:
 claude-status --test
 #+end_example
 
-It can be used by adding this block to your =~/.claude/settings.json=
+It can be used by adding this block to your =~/.claude/settings.json= (or the
+project's =.claude/settings.json=):
 
 #+begin_src json
 "statusLine": {
@@ -16,3 +17,12 @@ It can be used by adding this block to your =~/.claude/settings.json=
     "command": "claude-status"
   },
 #+end_src
+
+Or let claude-status do it for you:
+
+#+begin_example
+claude-status install         # writes ./.claude/settings.json
+claude-status install --user  # writes ~/.claude/settings.json
+#+end_example
+
+Run =claude-status --help= for all options.

@@ -1,15 +1,45 @@
 """Entry point: python -m claude_status (or the claude-status script)."""
 from __future__ import annotations
+import argparse
 import os
 import sys
 import time
 
 from . import config as cfg_mod
-from . import env_counts, git_status, render, stdin as stdin_mod, transcript
+from . import env_counts, git_status, install as install_mod, render, stdin as stdin_mod, transcript
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog='claude-status',
+        description="Show information about your current claude usage as a Claude Code status line.",
+    )
+    parser.add_argument('--test', action='store_true',
+                         help='render with synthetic data instead of reading stdin')
+
+    subparsers = parser.add_subparsers(dest='command')
+    install_parser = subparsers.add_parser(
+        'install',
+        help='set the "statusLine" setting to use claude-status',
+    )
+    install_parser.add_argument(
+        '--user', action='store_true',
+        help='install into ~/.claude/settings.json instead of ./.claude/settings.json',
+    )
+
+    return parser
 
 
 def main() -> None:
-    if '--test' in sys.argv:
+    parser = _build_parser()
+    args = parser.parse_args()
+
+    if args.command == 'install':
+        path = install_mod.install(user=args.user)
+        print(f'[claude-status] statusLine set in {path}')
+        return
+
+    if args.test:
         _run_test()
         return
 
