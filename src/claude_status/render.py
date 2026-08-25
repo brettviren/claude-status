@@ -12,6 +12,7 @@ from .colors import (
 )
 from .config import Config
 from .env_counts import EnvCounts
+from .features import Features
 from .git_status import GitStatus
 from .stdin import StdinData, get_context_percent, get_model_name
 from .transcript import TranscriptData
@@ -89,8 +90,13 @@ def _truncate(s: str, max_w: int) -> str:
 # Line-level renderers
 # ---------------------------------------------------------------------------
 
-def _project_line(stdin: StdinData, git: GitStatus | None, cfg: Config, colors: Colors) -> str | None:
+def _project_line(stdin: StdinData, git: GitStatus | None, features: Features,
+                  cfg: Config, colors: Colors) -> str | None:
     parts: list[str] = []
+
+    model = get_model_name(stdin)
+    if model:
+        parts.append(colors('model', f'[{model}]'))
 
     if stdin.cwd:
         segs = re.split(r'[/\\]', stdin.cwd)
@@ -117,6 +123,11 @@ def _project_line(stdin: StdinData, git: GitStatus | None, cfg: Config, colors: 
             if extras:
                 git_str += colors('label', ' ' + ' '.join(extras))
         parts.append(git_str)
+
+    if cfg.display.show_features:
+        feat_str = _features_str(features, colors)
+        if feat_str:
+            parts.append(feat_str)
 
     return '  '.join(parts) if parts else None
 
@@ -147,15 +158,13 @@ def _usage_line(stdin: StdinData, cfg: Config, colors: Colors, bw: int,
 
     if five_h is not None and five_h.used_percentage is not None:
         pct = max(0, min(100, round(five_h.used_percentage)))
-        reset_str = _fmt_reset(five_h.resets_at)
-        body = _fmt_usage_window('5h', pct, reset_str, dp.usage_bar_enabled, bw, colors)
+        body = _fmt_usage_window('5h', pct, five_h.resets_at, dp.usage_bar_enabled, bw, colors)
         parts.append(body)
 
     if seven_d is not None and seven_d.used_percentage is not None:
         pct = max(0, min(100, round(seven_d.used_percentage)))
         if pct >= dp.seven_day_threshold or five_h is None:
-            reset_str = _fmt_reset(seven_d.resets_at)
-            body = _fmt_usage_window('7d', pct, reset_str, dp.usage_bar_enabled, bw, colors)
+            body = _fmt_usage_window('7d', pct, seven_d.resets_at, dp.usage_bar_enabled, bw, colors)
             parts.append(body)
 
     if not parts:
@@ -289,6 +298,7 @@ def render(
     transcript: TranscriptData,
     git: GitStatus | None,
     counts: EnvCounts,
+    features: Features,
     cfg: Config,
 ) -> None:
     colors = Colors(cfg.colors)
@@ -297,12 +307,12 @@ def render(
     dp     = cfg.display
 
     if cfg.layout == 'compact':
-        _render_compact(stdin, transcript, git, counts, cfg, colors, bw, term)
+        _render_compact(stdin, transcript, git, counts, features, cfg, colors, bw, term)
         return
 
     lines: list[str] = []
 
-    proj = _project_line(stdin, git, cfg, colors)
+    proj = _project_line(stdin, git, features, cfg, colors)
     if proj:
         lines.append(proj)
 
@@ -351,6 +361,7 @@ def _render_compact(
     transcript: TranscriptData,
     git: GitStatus | None,
     counts: EnvCounts,
+    features: Features,
     cfg: Config,
     colors: Colors,
     bw: int,
@@ -366,7 +377,13 @@ def _render_compact(
     bar   = colored_bar(pct, bw, colors, warn, crit)
     pct_e = colors.get_context_esc(pct, warn, crit)
     cv    = _fmt_context_value(stdin, pct, dp.context_value)
-    parts.append(f'{colors("model", f"[{model}]")} {bar} {pct_e}{cv}{RESET}')
+    ctx_part = f'{colors("model", f"[{model}]")} {bar} {pct_e}{cv}{RESET}'
+    parts.append(ctx_part)
+
+    if dp.show_features:
+        feat_str = _features_str(features, colors)
+        if feat_str:
+            parts.append(feat_str)
 
     if stdin.cwd:
         segs   = [s for s in re.split(r'[/\\]', stdin.cwd) if s]
@@ -400,8 +417,7 @@ def _render_compact(
         five_h = stdin.five_hour
         if five_h and five_h.used_percentage is not None:
             p = max(0, min(100, round(five_h.used_percentage)))
-            r = _fmt_reset(five_h.resets_at)
-            parts.append(_fmt_usage_window('5h', p, r, dp.usage_bar_enabled, bw, colors))
+            parts.append(_fmt_usage_window('5h', p, five_h.resets_at, dp.usage_bar_enabled, bw, colors))
 
     if dp.show_tools:
         tl = _tools_line(transcript, colors)
@@ -451,6 +467,24 @@ def _fmt_tok(n: int) -> str:
     return str(n)
 
 
+def _features_str(features: Features, colors: Colors) -> str:
+    parts: list[str] = []
+    for name, ok in (('ssh', features.ssh), ('gpg', features.gpg), ('gpu', features.gpu)):
+        icon = f'{GREEN}✓{RESET}' if ok else colors('label', '✗')
+        parts.append(f'{icon}{colors("label", name)}')
+    return ' '.join(parts)
+
+
+def _fmt_clock(resets_at: float | None) -> str:
+    """Return a local HH:MM clock time, e.g. '14:32'."""
+    if resets_at is None:
+        return ''
+    try:
+        return datetime.fromtimestamp(resets_at).strftime('%H:%M')
+    except (OverflowError, OSError, ValueError):
+        return ''
+
+
 def _fmt_reset(resets_at: float | None) -> str:
     """Return a human-readable time-until string, e.g. '2h 30m'."""
     if resets_at is None:
@@ -466,20 +500,29 @@ def _fmt_reset(resets_at: float | None) -> str:
     return f'{h}h {m}m'
 
 
-def _fmt_usage_window(label: str, pct: int, reset: str, bar_enabled: bool,
+def _fmt_usage_window(label: str, pct: int, resets_at: float | None, bar_enabled: bool,
                       bw: int, colors: Colors) -> str:
     pct_esc = colors.get_quota_esc(pct)
     pct_str = f'{pct_esc}{pct}%{RESET}'
     lbl     = colors('label', f'{label}:')
+
+    reset_rel = _fmt_reset(resets_at)
+    reset_abs = _fmt_clock(resets_at)
+    reset_paren = ''
+    if reset_rel and reset_abs:
+        reset_paren = colors('label', f'({reset_rel} -> {reset_abs})')
+    elif reset_rel:
+        reset_paren = colors('label', f'({reset_rel})')
+
     if bar_enabled:
         bar = quota_bar(pct, bw, colors)
         body = f'{bar} {pct_str}'
-        if reset:
-            body += f' {colors("label", f"({reset} / {label})")}'
+        if reset_paren:
+            body += f' {reset_paren}'
     else:
         body = pct_str
-        if reset:
-            body += f' {colors("label", f"({reset})")}'
+        if reset_paren:
+            body += f' {reset_paren}'
     return f'{lbl} {body}'
 
 

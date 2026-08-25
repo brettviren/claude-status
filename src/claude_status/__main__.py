@@ -6,7 +6,7 @@ import sys
 import time
 
 from . import config as cfg_mod
-from . import env_counts, git_status, install as install_mod, render, stdin as stdin_mod, transcript
+from . import env_counts, features as features_mod, git_status, install as install_mod, render, stdin as stdin_mod, transcript
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -55,8 +55,9 @@ def main() -> None:
     txcript = transcript.parse(stdin.transcript_path)
     git     = git_status.get(stdin.cwd) if stdin.cwd else None
     counts  = env_counts.count(stdin.cwd)
+    feats   = features_mod.check()
 
-    render.render(stdin, txcript, git, counts, cfg)
+    render.render(stdin, txcript, git, counts, feats, cfg)
 
 
 def _run_test() -> None:
@@ -104,8 +105,9 @@ def _run_test() -> None:
     txcript = transcript.parse(stdin.transcript_path)
     git     = git_status.get(stdin.cwd)
     counts  = env_counts.count(stdin.cwd)
+    feats   = features_mod.check()
 
-    render.render(stdin, txcript, git, counts, cfg)
+    render.render(stdin, txcript, git, counts, feats, cfg)
 
 
 if __name__ == '__main__':

@@ -35,6 +35,7 @@ class DisplayConfig:
     show_tools: bool = True
     show_agents: bool = True
     show_todos: bool = True
+    show_features: bool = True      # ssh/gpg/gpu availability markers
     # Other
     show_duration: bool = True
     show_cost: bool = False
@@ -91,6 +92,7 @@ def load(path: Path | None = None) -> Config:
         dp.show_tools                 = bool(d.get('showTools', dp.show_tools))
         dp.show_agents                = bool(d.get('showAgents', dp.show_agents))
         dp.show_todos                 = bool(d.get('showTodos', dp.show_todos))
+        dp.show_features              = bool(d.get('showFeatures', dp.show_features))
         dp.show_duration              = bool(d.get('showDuration', dp.show_duration))
         dp.show_cost                  = bool(d.get('showCost', dp.show_cost))
         dp.path_levels                = int(d.get('pathLevels', dp.path_levels))
