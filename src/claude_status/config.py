@@ -41,6 +41,9 @@ class DisplayConfig:
     show_cost: bool = False
     path_levels: int = 1            # how many path segments to show for cwd
     bar_width: int = 10             # override; 0 = auto
+    # Highlight the cwd label with a deterministic fg/bg color pair derived
+    # from a hash of hostname + full path, to tell sessions apart at a glance.
+    path_color_hash: bool = True
 
 
 @dataclass
@@ -97,5 +100,6 @@ def load(path: Path | None = None) -> Config:
         dp.show_cost                  = bool(d.get('showCost', dp.show_cost))
         dp.path_levels                = int(d.get('pathLevels', dp.path_levels))
         dp.bar_width                  = int(d.get('barWidth', dp.bar_width))
+        dp.path_color_hash            = bool(d.get('pathColorHash', dp.path_color_hash))
 
     return cfg

@@ -3,12 +3,13 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import socket
 import unicodedata
 from datetime import datetime, timezone
 
 from .colors import (
     Colors, RESET, DIM, GREEN, YELLOW, RED,
-    colored_bar, quota_bar, ANSI_RE,
+    colored_bar, quota_bar, path_label_colors, ANSI_RE,
 )
 from .config import Config
 from .env_counts import EnvCounts
@@ -90,6 +91,17 @@ def _truncate(s: str, max_w: int) -> str:
 # Line-level renderers
 # ---------------------------------------------------------------------------
 
+def _project_label(stdin: StdinData, cfg: Config, colors: Colors) -> str:
+    """Render the cwd label, optionally with a per-session fg/bg highlight."""
+    segs = [s for s in re.split(r'[/\\]', stdin.cwd) if s]
+    levels = max(1, cfg.display.path_levels)
+    proj_path = '/'.join(segs[-levels:]) if segs else '/'
+    if cfg.display.path_color_hash:
+        fg, bg = path_label_colors(socket.gethostname(), stdin.cwd)
+        return f'{bg}{fg} {proj_path} {RESET}'
+    return colors('project', proj_path)
+
+
 def _project_line(stdin: StdinData, git: GitStatus | None, features: Features,
                   cfg: Config, colors: Colors) -> str | None:
     parts: list[str] = []
@@ -99,11 +111,7 @@ def _project_line(stdin: StdinData, git: GitStatus | None, features: Features,
         parts.append(colors('model', f'[{model}]'))
 
     if stdin.cwd:
-        segs = re.split(r'[/\\]', stdin.cwd)
-        segs = [s for s in segs if s]
-        levels = max(1, cfg.display.path_levels)
-        proj_path = '/'.join(segs[-levels:]) if segs else '/'
-        parts.append(colors('project', proj_path))
+        parts.append(_project_label(stdin, cfg, colors))
 
     if git and cfg.git.enabled:
         branch_text = git.branch
@@ -386,9 +394,7 @@ def _render_compact(
             parts.append(feat_str)
 
     if stdin.cwd:
-        segs   = [s for s in re.split(r'[/\\]', stdin.cwd) if s]
-        proj   = '/'.join(segs[-max(1, dp.path_levels):]) if segs else '/'
-        proj_s = colors('project', proj)
+        proj_s = _project_label(stdin, cfg, colors)
         if git and cfg.git.enabled:
             bname = git.branch + ('*' if cfg.git.show_dirty and git.is_dirty else '')
             git_s = (colors('git', 'git:(')

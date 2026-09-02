@@ -1,4 +1,5 @@
 """ANSI color system matching claude-hud's default palette."""
+import hashlib
 import re
 
 RESET = '\x1b[0m'
@@ -35,6 +36,42 @@ DEFAULTS: dict[str, str] = {
     'label':        DIM,
     'custom':       CLAUDE_ORANGE,
 }
+
+
+def _hsl_to_rgb(h: float, s: float, l: float) -> tuple[int, int, int]:
+    """Convert HSL (h in degrees, s/l in 0..1) to 8-bit RGB."""
+    c = (1 - abs(2 * l - 1)) * s
+    hp = (h % 360) / 60
+    x = c * (1 - abs(hp % 2 - 1))
+    if   hp < 1: r, g, b = c, x, 0
+    elif hp < 2: r, g, b = x, c, 0
+    elif hp < 3: r, g, b = 0, c, x
+    elif hp < 4: r, g, b = 0, x, c
+    elif hp < 5: r, g, b = x, 0, c
+    else:        r, g, b = c, 0, x
+    m = l - c / 2
+    return (round((r + m) * 255), round((g + m) * 255), round((b + m) * 255))
+
+
+def path_label_colors(host: str, path: str) -> tuple[str, str]:
+    """Deterministic (fg, bg) ANSI truecolor pair keyed on *host* + *path*.
+
+    The same host/path always yields the same pair, while different sessions
+    get visually distinct pairs. The background is a saturated, medium-light
+    hue so it stands out against a dark terminal; the foreground is black or
+    white, whichever contrasts best with that background.
+    """
+    digest = hashlib.sha256(f'{host}\x00{path}'.encode('utf-8')).digest()
+    hue   = digest[0] / 255 * 360
+    sat   = 0.55 + (digest[1] / 255) * 0.30   # 0.55 .. 0.85
+    light = 0.55 + (digest[2] / 255) * 0.20   # 0.55 .. 0.75 (stays bright)
+    r, g, b = _hsl_to_rgb(hue, sat, light)
+    # Perceived luminance -> pick black or white foreground for max contrast.
+    lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
+    fr, fg, fb = (0, 0, 0) if lum > 0.55 else (255, 255, 255)
+    bg = f'\x1b[48;2;{r};{g};{b}m'
+    fg = f'\x1b[38;2;{fr};{fg};{fb}m'
+    return fg, bg
 
 
 def resolve(value: str | int | None, fallback: str) -> str:

@@ -26,3 +26,22 @@ claude-status install --user  # writes ~/.claude/settings.json
 #+end_example
 
 Run =claude-status --help= for all options.
+
+** Per-session cwd highlight
+
+To help tell apart multiple Claude Code sessions running in different
+terminal tabs, the current-directory label is highlighted with a fg/bg
+color pair chosen deterministically from a hash of the hostname and the
+full directory path. The same host+path always gets the same colors,
+while different sessions (different host, parent path, or leaf) get
+visually distinct ones. The palette stays bright for good contrast
+against a dark terminal, with a black or white foreground picked for
+legibility.
+
+Disable it in =~/.claude/claude-status.json=:
+
+#+begin_src json
+{
+  "display": { "pathColorHash": false }
+}
+#+end_src
