@@ -67,7 +67,7 @@ def _run_test() -> None:
     # Find the most recent transcript for this project, if any.
     import glob
     claude_dir = os.environ.get('CLAUDE_CONFIG_DIR', os.path.expanduser('~/.claude'))
-    slug = cwd.replace('/', '-').lstrip('-')
+    slug = cwd.replace('/', '-')
     pattern = os.path.join(claude_dir, 'projects', slug, '*.jsonl')
     transcripts = sorted(glob.glob(pattern))
     tx_path = transcripts[-1] if transcripts else ''
@@ -79,6 +79,7 @@ def _run_test() -> None:
             'id': 'claude-sonnet-4-6',
             'display_name': 'Claude Sonnet 4.6',
         },
+        'effort': {'level': 'high'},
         'context_window': {
             'context_window_size': 200000,
             'used_percentage': 38,

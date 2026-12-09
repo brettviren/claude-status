@@ -58,6 +58,7 @@ def parse(path: str) -> TranscriptData:
     task_id_to_index: dict[str, int] = {}
     session_start: datetime | None = None
     custom_title: str | None = None
+    ai_title: str | None = None
     latest_slug: str | None = None
 
     try:
@@ -79,6 +80,8 @@ def parse(path: str) -> TranscriptData:
 
                 if etype == 'custom-title':
                     custom_title = entry.get('customTitle') or None
+                elif etype == 'ai-title':
+                    ai_title = entry.get('aiTitle') or ai_title
                 elif entry.get('slug'):
                     latest_slug = entry['slug']
 
@@ -150,7 +153,7 @@ def parse(path: str) -> TranscriptData:
         agents=list(agent_map.values())[-10:],
         todos=latest_todos,
         session_start=session_start,
-        session_name=custom_title or latest_slug,
+        session_name=custom_title or ai_title or latest_slug,
     )
 
 

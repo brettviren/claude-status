@@ -103,12 +103,16 @@ def _project_label(stdin: StdinData, cfg: Config, colors: Colors) -> str:
 
 
 def _project_line(stdin: StdinData, git: GitStatus | None, features: Features,
-                  cfg: Config, colors: Colors) -> str | None:
+                  cfg: Config, colors: Colors, bw: int) -> str | None:
     parts: list[str] = []
 
     model = get_model_name(stdin)
     if model:
+        if stdin.effort:
+            model += f' {stdin.effort}'
         parts.append(colors('model', f'[{model}]'))
+
+    parts.append(_context_line(stdin, cfg, colors, bw))
 
     if stdin.cwd:
         parts.append(_project_label(stdin, cfg, colors))
@@ -148,9 +152,8 @@ def _context_line(stdin: StdinData, cfg: Config, colors: Colors, bw: int,
     pct_esc = colors.get_context_esc(pct, warn, crit)
     cv = _fmt_context_value(stdin, pct, dp.context_value)
     pct_display = f'{pct_esc}{cv}{RESET}'
-    label = colors('label', 'Context')
     bar   = colored_bar(pct, bw, colors, warn, crit)
-    return f'{label} {bar} {pct_display}'
+    return f'{bar} {pct_display}'
 
 
 def _usage_line(stdin: StdinData, cfg: Config, colors: Colors, bw: int,
@@ -178,8 +181,7 @@ def _usage_line(stdin: StdinData, cfg: Config, colors: Colors, bw: int,
     if not parts:
         return None
 
-    label = colors('label', 'Usage')
-    return f'{label} ' + ' | '.join(parts)
+    return ' | '.join(parts)
 
 
 def _environment_line(counts: EnvCounts, cfg: Config, colors: Colors) -> str | None:
@@ -320,23 +322,15 @@ def render(
 
     lines: list[str] = []
 
-    proj = _project_line(stdin, git, features, cfg, colors)
+    proj = _project_line(stdin, git, features, cfg, colors, bw)
     if proj:
         lines.append(proj)
 
-    ctx_line   = _context_line(stdin, cfg, colors, bw)
-    usage_line = _usage_line(stdin, cfg, colors, bw)
+    if dp.show_session_name and transcript.session_name:
+        lines.append(colors('label', _truncate(transcript.session_name, term)))
 
-    if ctx_line and usage_line:
-        merged = f'{ctx_line} {DIM}│{RESET} {usage_line}'
-        if term and _visual_len(merged) <= term:
-            lines.append(merged)
-        else:
-            lines.append(ctx_line)
-            lines.append(usage_line)
-    elif ctx_line:
-        lines.append(ctx_line)
-    elif usage_line:
+    usage_line = _usage_line(stdin, cfg, colors, bw)
+    if usage_line:
         lines.append(usage_line)
 
     env = _environment_line(counts, cfg, colors)
@@ -481,12 +475,13 @@ def _features_str(features: Features, colors: Colors) -> str:
     return ' '.join(parts)
 
 
-def _fmt_clock(resets_at: float | None) -> str:
-    """Return a local HH:MM clock time, e.g. '14:32'."""
+def _fmt_clock(resets_at: float | None, with_date: bool = False) -> str:
+    """Return a local clock time, e.g. '14:32' (or 'Mon 12-07 14:32' with a date)."""
     if resets_at is None:
         return ''
     try:
-        return datetime.fromtimestamp(resets_at).strftime('%H:%M')
+        fmt = '%a %m-%d %H:%M' if with_date else '%H:%M'
+        return datetime.fromtimestamp(resets_at).strftime(fmt)
     except (OverflowError, OSError, ValueError):
         return ''
 
@@ -503,7 +498,10 @@ def _fmt_reset(resets_at: float | None) -> str:
     if mins < 60:
         return f'{mins}m'
     h, m = divmod(mins, 60)
-    return f'{h}h {m}m'
+    if h < 24:
+        return f'{h}h {m}m'
+    d, h = divmod(h, 24)
+    return f'{d}d {h}h'
 
 
 def _fmt_usage_window(label: str, pct: int, resets_at: float | None, bar_enabled: bool,
@@ -513,7 +511,7 @@ def _fmt_usage_window(label: str, pct: int, resets_at: float | None, bar_enabled
     lbl     = colors('label', f'{label}:')
 
     reset_rel = _fmt_reset(resets_at)
-    reset_abs = _fmt_clock(resets_at)
+    reset_abs = _fmt_clock(resets_at, with_date=label == '7d')
     reset_paren = ''
     if reset_rel and reset_abs:
         reset_paren = colors('label', f'({reset_rel} -> {reset_abs})')

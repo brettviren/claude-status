@@ -26,7 +26,7 @@ class DisplayConfig:
     # Usage rate-limit bars
     show_usage: bool = True
     usage_bar_enabled: bool = True
-    seven_day_threshold: int = 80   # only show 7d bar when >= this %
+    seven_day_threshold: int = 0    # only show 7d bar when >= this %
     # Environment counts
     show_config_counts: bool = True
     show_output_style: bool = True  # "accept edits" etc.
@@ -36,6 +36,7 @@ class DisplayConfig:
     show_agents: bool = True
     show_todos: bool = True
     show_features: bool = True      # ssh/gpg/gpu availability markers
+    show_session_name: bool = True  # one-line session summary under the project line
     # Other
     show_duration: bool = True
     show_cost: bool = False
@@ -96,6 +97,7 @@ def load(path: Path | None = None) -> Config:
         dp.show_agents                = bool(d.get('showAgents', dp.show_agents))
         dp.show_todos                 = bool(d.get('showTodos', dp.show_todos))
         dp.show_features              = bool(d.get('showFeatures', dp.show_features))
+        dp.show_session_name          = bool(d.get('showSessionName', dp.show_session_name))
         dp.show_duration              = bool(d.get('showDuration', dp.show_duration))
         dp.show_cost                  = bool(d.get('showCost', dp.show_cost))
         dp.path_levels                = int(d.get('pathLevels', dp.path_levels))
