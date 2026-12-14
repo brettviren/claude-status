@@ -11,6 +11,7 @@ from .colors import (
     Colors, RESET, DIM, GREEN, YELLOW, RED,
     colored_bar, quota_bar, path_label_colors, ANSI_RE,
 )
+from . import account
 from .config import Config
 from .env_counts import EnvCounts
 from .features import Features
@@ -110,7 +111,7 @@ def _project_line(stdin: StdinData, git: GitStatus | None, features: Features,
     if model:
         if stdin.effort:
             model += f' {stdin.effort}'
-        parts.append(colors('model', f'[{model}]'))
+        parts.append(colors('model', f'[{model}]') + _account_suffix(cfg, colors))
 
     parts.append(_context_line(stdin, cfg, colors, bw))
 
@@ -142,6 +143,14 @@ def _project_line(stdin: StdinData, git: GitStatus | None, features: Features,
             parts.append(feat_str)
 
     return '  '.join(parts) if parts else None
+
+
+def _account_suffix(cfg: Config, colors: Colors) -> str:
+    """' <account>' to follow the model label, or '' if disabled/unknown."""
+    if not cfg.display.show_account:
+        return ''
+    name = account.label()
+    return ' ' + colors('account', name) if name else ''
 
 
 def _context_line(stdin: StdinData, cfg: Config, colors: Colors, bw: int,
@@ -379,7 +388,7 @@ def _render_compact(
     bar   = colored_bar(pct, bw, colors, warn, crit)
     pct_e = colors.get_context_esc(pct, warn, crit)
     cv    = _fmt_context_value(stdin, pct, dp.context_value)
-    ctx_part = f'{colors("model", f"[{model}]")} {bar} {pct_e}{cv}{RESET}'
+    ctx_part = f'{colors("model", f"[{model}]")}{_account_suffix(cfg, colors)} {bar} {pct_e}{cv}{RESET}'
     parts.append(ctx_part)
 
     if dp.show_features:

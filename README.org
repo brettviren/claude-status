@@ -45,3 +45,19 @@ Disable it in =~/.claude/claude-status.json=:
   "display": { "pathColorHash": false }
 }
 #+end_src
+
+** Subscription label
+
+The subscription in use is shown after the =[<model> <effort>]= label so
+you can tell which login a session uses. Team and Enterprise plans show
+the organization name and plan (e.g. =WireCell Team=); personal plans
+show the username part of the account email and plan (e.g.
+=brett.viren Pro=). It is read from Claude Code's =~/.claude.json= (or
+=$CLAUDE_CONFIG_DIR/.claude.json=).
+Hide it with:
+
+#+begin_src json
+{
+  "display": { "showAccount": false }
+}
+#+end_src

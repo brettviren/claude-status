@@ -30,6 +30,7 @@ DEFAULTS: dict[str, str] = {
     'usageWarning': BRIGHT_MAGENTA,
     'critical':     RED,
     'model':        CYAN,
+    'account':      CLAUDE_ORANGE,
     'project':      YELLOW,
     'git':          MAGENTA,
     'gitBranch':    CYAN,
